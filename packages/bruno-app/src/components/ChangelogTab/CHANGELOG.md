@@ -1,3 +1,7 @@
+## Bruno 2.1.1
+
+This maintenance release checks the Windows installer and Linux AppImage before publication. Collections and settings require no migration.
+
 ## Bruno 2.1.0
 
 An unofficial fork maintained by ArtimTikhonov, based on Bruno's MIT-licensed source code.

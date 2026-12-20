@@ -65,10 +65,10 @@ npm run dist:win --workspace=packages/bruno-electron -- --x64 --publish never
 npm run dist:linux --workspace=packages/bruno-electron -- --x64 --publish never
 ```
 
-Файлы появятся в `packages/bruno-electron/out/`. При версии `2.1.0`:
+Файлы появятся в `packages/bruno-electron/out/`. При версии `2.1.1`:
 
-- `bruno_2.1.0_x64_setup.exe` — Windows x64.
-- `bruno_2.1.0_x86_64_linux.AppImage` — Linux x64.
+- `bruno_2.1.1_x64_setup.exe` — Windows x64.
+- `bruno_2.1.1_x86_64_linux.AppImage` — Linux x64.
 
 Linux-сборка проверяется командой `xvfb-run -a node scripts/tests/clean-smoke.cjs`.
 На Windows скрипт использует `out/win-unpacked/bruno.exe` либо путь из переменной
@@ -80,7 +80,7 @@ Linux-сборка проверяется командой `xvfb-run -a node scr
 Если система не поддерживает запуск через FUSE, распакуйте AppImage:
 
 ```bash
-./bruno_2.1.0_x86_64_linux.AppImage --appimage-extract
+./bruno_2.1.1_x86_64_linux.AppImage --appimage-extract
 ./squashfs-root/AppRun
 ```
 

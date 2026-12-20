@@ -77,3 +77,22 @@ test('validates release identifiers and follows SemVer prerelease precedence', (
   for (let i = 1; i < ordered.length; i++) assert.equal(compareVersions(ordered[i], ordered[i - 1]), 1);
   assert.equal(compareVersions('2.1.0', '2.1.0'), 0);
 });
+
+test('updates comparison and release links while keeping previous releases', (t) => {
+  const { root } = fixture(t);
+  const file = path.join(root, 'CHANGELOG.md');
+  const repo = 'https://github.com/example/fork';
+  fs.appendFileSync(file, `[Unreleased]: ${repo}/compare/fork-v2.1.0...main\n`);
+  setVersion(root, '2.2.0-beta.1');
+  const notes = fs.readFileSync(file, 'utf8');
+  assert.ok(notes.includes(`[Unreleased]: ${repo}/compare/fork-v2.2.0-beta.1...main`));
+  assert.ok(notes.includes(`[2.2.0-beta.1]: ${repo}/releases/tag/fork-v2.2.0-beta.1`));
+  assert.ok(notes.includes('[2.1.0]: https://example.org/'));
+});
+
+test('rejects duplicate release sections before changing manifests', (t) => {
+  const { root } = fixture(t);
+  fs.appendFileSync(path.join(root, 'CHANGELOG.md'), '\n## [2.2.0-beta.1] - 2026-11-15\n\nDuplicate\n');
+  assert.throws(() => setVersion(root, '2.2.0-beta.1'), /Duplicate/);
+  assert.equal(checkVersion(root), '2.1.0');
+});

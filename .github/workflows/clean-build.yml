@@ -2,22 +2,38 @@ name: Bruno Build
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
     tags: ['fork-v*']
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
 
 permissions:
   contents: read
 
 concurrency:
   group: clean-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
+  validate:
+    name: Check version, changelog and fork policies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify release version and changelog
+        run: node scripts/version.cjs check
+      - name: Test version management
+        run: node --test scripts/tests/version.test.cjs
+      - name: Verify announcement isolation
+        run: node --test scripts/tests/notifications.test.cjs
+
   build:
+    needs: validate
     name: Build and test (${{ matrix.platform }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
@@ -36,16 +52,6 @@ jobs:
       NODE_OPTIONS: '--max-old-space-size=6144'
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Verify release version and changelog
-        run: node scripts/version.cjs check
-      - name: Test version management
-        run: node --test scripts/tests/version.test.cjs
-      - name: Verify announcement isolation
-        run: node --test scripts/tests/notifications.test.cjs
       - name: Install dependencies and build shared packages
         uses: ./.github/actions/common/setup-node-deps
         with:
@@ -156,9 +162,18 @@ jobs:
           pattern: bruno-clean-app-*
           path: dist
           merge-multiple: true
-      - name: Generate checksums
+      - name: Verify release files and generate checksums
         working-directory: dist
-        run: sha256sum *.AppImage *.exe > SHA256SUMS.txt
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          linux="bruno_${VERSION}_x86_64_linux.AppImage"
+          windows="bruno_${VERSION}_x64_setup.exe"
+          test -s "$linux"
+          test -s "$windows"
+          test "$(find . -type f | wc -l)" -eq 2
+          sha256sum "$linux" "$windows" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
       - name: Prepare release notes
         run: node scripts/version.cjs notes > release-notes.md
       - name: Publish Linux and Windows builds

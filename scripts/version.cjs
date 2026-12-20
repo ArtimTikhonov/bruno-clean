@@ -45,6 +45,9 @@ const releaseNotes = (root, version) => {
   const heading = new RegExp(`^## \\[${escaped}\\] - (\\d{4}-\\d{2}-\\d{2})\\r?$`, 'm');
   const match = heading.exec(changelog);
   if (!match) throw new Error(`CHANGELOG.md must contain: ## [${version}] - YYYY-MM-DD`);
+  if (changelog.split(/\r?\n/).filter((line) => line.startsWith(`## [${version}] `)).length > 1) {
+    throw new Error(`Duplicate changelog entry for ${version}`);
+  }
   const parsedDate = new Date(`${match[1]}T00:00:00Z`);
   if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== match[1]) {
     throw new Error(`Invalid changelog date: ${match[1]}`);
@@ -81,6 +84,14 @@ const setVersion = (root, next) => {
   const current = checkVersion(root);
   if (compareVersions(next, current) <= 0) throw new Error(`Version must increase from ${current}; got ${next}`);
   releaseNotes(root, next);
+  const changelogPath = path.join(root, 'CHANGELOG.md');
+  const changelog = fs.readFileSync(changelogPath, 'utf8');
+  const links = changelog.replace(/^\[Unreleased\]: (https:\/\/github\.com\/[^/\s]+\/[^/\s]+)\/compare\/fork-v\S+\.\.\.main$/m,
+    (_, repo) => {
+      const compare = `[Unreleased]: ${repo}/compare/fork-v${next}...main`;
+      const release = `[${next}]: ${repo}/releases/tag/fork-v${next}`;
+      return changelog.includes(`\n[${next}]:`) ? compare : `${compare}\n${release}`;
+    });
   const documents = manifests.map((filename) => [filename, readJson(root, filename)]);
   for (const [, document] of documents) document.version = next;
   const lock = readJson(root, 'package-lock.json');
@@ -92,6 +103,7 @@ const setVersion = (root, next) => {
   ]);
   for (const [filename, document] of documents) fs.writeFileSync(path.join(root, filename), `${JSON.stringify(document, null, 2)}\n`);
   for (const [filename, content] of notes) fs.writeFileSync(path.join(root, filename), content);
+  if (links !== changelog) fs.writeFileSync(changelogPath, links);
   return next;
 };
 
