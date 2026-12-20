@@ -1,0 +1,21 @@
+name: Restore release commit
+description: Use the same unpushed commit for packaging and publication
+inputs:
+  commit:
+    description: Expected release commit
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v6
+      with:
+        name: release-source
+        path: ${{ runner.temp }}/source
+    - shell: bash
+      env:
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        git fetch --no-tags "$RUNNER_TEMP/source/release.bundle" HEAD
+        test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
+        test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
+        git checkout --detach "$COMMIT"

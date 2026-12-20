@@ -79,7 +79,7 @@ const checkVersion = (root, tag) => {
   return version;
 };
 
-const setVersion = (root, next) => {
+const setVersion = (root, next, entries) => {
   validateVersion(next);
   const current = checkVersion(root);
   if (compareVersions(next, current) <= 0) throw new Error(`Version must increase from ${current}; got ${next}`);
@@ -98,9 +98,13 @@ const setVersion = (root, next) => {
   lock.version = next;
   for (const key of ['', 'packages/bruno-app', 'packages/bruno-electron']) lock.packages[key].version = next;
   documents.push(['package-lock.json', lock]);
-  const notes = appNotes.map((filename) => [filename,
-    fs.readFileSync(path.join(root, filename), 'utf8').replace(/^## Bruno [^\r\n]+/, `## Bruno ${next}`)
-  ]);
+  const notes = appNotes.map((filename) => {
+    const history = fs.readFileSync(path.join(root, filename), 'utf8');
+    const entry = entries?.[path.basename(filename)];
+    return [filename, entry
+      ? `## Bruno ${next}\n\n${entry}\n\n${history}`
+      : history.replace(/^## Bruno [^\r\n]+/, `## Bruno ${next}`)];
+  });
   for (const [filename, document] of documents) fs.writeFileSync(path.join(root, filename), `${JSON.stringify(document, null, 2)}\n`);
   for (const [filename, content] of notes) fs.writeFileSync(path.join(root, filename), content);
   if (links !== changelog) fs.writeFileSync(changelogPath, links);

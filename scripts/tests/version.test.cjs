@@ -96,3 +96,51 @@ test('rejects duplicate release sections before changing manifests', (t) => {
   assert.throws(() => setVersion(root, '2.2.0-beta.1'), /Duplicate/);
   assert.equal(checkVersion(root), '2.1.0');
 });
+
+const { execFileSync } = require('node:child_process');
+const { bumpVersion, prepareRelease } = require('../prepare-release.cjs');
+
+test('increments stable versions and resets lower components', () => {
+  assert.equal(bumpVersion('2.9.19', 'patch'), '2.9.20');
+  assert.equal(bumpVersion('2.9.19', 'minor'), '2.10.0');
+  assert.equal(bumpVersion('2.9.19', 'major'), '3.0.0');
+  assert.throws(() => bumpVersion('2.9.19', 'beta'), /Expected/);
+  assert.throws(() => bumpVersion('2.9.19-beta.1', 'patch'), /prereleases/);
+});
+
+function releaseFixture(t, notes = '') {
+  const { root } = fixture(t);
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], { cwd: root });
+  const file = path.join(root, 'CHANGELOG.md');
+  fs.writeFileSync(file, `## [Unreleased]\n\n${notes}\n\n## [2.1.0] - 2026-11-13\n\nInitial release\n\n[Unreleased]: https://github.com/example/fork/compare/fork-v2.1.0...main\n`);
+  git('init', '-q', '-b', 'main');
+  git('add', '.');
+  git('commit', '-qm', 'Initial release');
+  git('tag', 'fork-v2.1.0');
+  return { root, git, file };
+}
+
+test('promotes curated notes and preserves in-app history', (t) => {
+  const { root, git, file } = releaseFixture(t, '### Исправлено\n\n- Запуск');
+  git('commit', '--allow-empty', '-qm', 'Fix startup');
+  assert.equal(prepareRelease(root, 'minor', '2026-12-21'), '2.2.0');
+  assert.match(fs.readFileSync(file, 'utf8'), /## \[Unreleased\]\n\n## \[2.2.0\] - 2026-12-21/);
+  assert.equal(releaseNotes(root, '2.2.0'), '# Bruno 2.2.0\n\n### Исправлено\n\n- Запуск\n');
+  for (const [suffix, expected] of [['.ru', 'Запуск'], ['', 'Fix startup']]) {
+    const history = fs.readFileSync(path.join(root, `packages/bruno-app/src/components/ChangelogTab/CHANGELOG${suffix}.md`), 'utf8');
+    assert.ok(history.includes(expected));
+    assert.ok(history.endsWith('## Bruno 2.1.0\n\nNotes\n'));
+  }
+});
+
+test('rejects empty and duplicate releases and falls back to escaped commit subjects', (t) => {
+  const { root, git } = releaseFixture(t);
+  assert.throws(() => prepareRelease(root, 'patch'), /No changes/);
+  git('commit', '--allow-empty', '-qm', 'Fix <tag> [parser]');
+  git('tag', 'fork-v2.1.1');
+  assert.throws(() => prepareRelease(root, 'patch'), /already exists/);
+  assert.equal(checkVersion(root), '2.1.0');
+  git('tag', '-d', 'fork-v2.1.1');
+  prepareRelease(root, 'patch');
+  assert.equal(releaseNotes(root, '2.1.1'), '# Bruno 2.1.1\n\n- Fix \\<tag\\> \\[parser\\]\n');
+});

@@ -47,6 +47,10 @@ lockfile entries, the Git tag `fork-vX.Y.Z` and release artifacts must agree. Sh
 upstream versions. Pull requests to main and main-branch pushes produce CI artifacts; version tags publish releases after
 Linux startup and Windows installation/startup checks pass. Legacy `clean-build-N` releases are preserved.
 
+To publish from `main`, open [Release Bruno](https://github.com/ArtimTikhonov/bruno-clean/actions/workflows/release.yml)
+and select **Run workflow**. Choose `patch` (default), `minor` or `major`. The workflow promotes
+the Unreleased section or uses commit titles, updates versions and publishes after both builds pass.
+
 ## Credits
 
 Original source copyright: Anoop M D, Anusree P S and Contributors, under [MIT](license.md).
